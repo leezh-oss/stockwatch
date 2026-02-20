@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>StockWatch Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3250;
+      --accent: #4f8ef7;
+      --green: #26d97f;
+      --red: #ff4d6d;
+      --yellow: #f9c846;
+      --text: #e8eaf6;
+      --muted: #6b7280;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; }
+    /* Header */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 28px; background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; font-weight: 800; }
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, #4f8ef7, #7c5cbf);
+      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    }
+    .hrow { display: flex; align-items: center; gap: 12px; }
+    .sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .btn {
+      background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.82rem;
+      display: flex; align-items: center; gap: 5px; transition: all 0.2s;
+    }
+    .btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.pr { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn.pr:hover { opacity: 0.85; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinning { animation: spin 1s linear infinite; }
+    /* Main */
+    main { padding: 22px 28px; max-width: 1440px; margin: 0 auto; }
+    /* Market Bar */
+    .mbar { display: flex; gap: 12px; margin-bottom: 22px; overflow-x: auto; }
+    .mc { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px 16px; min-width: 150px; flex: 1; }
+    .mc .ml { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .mc .mv { font-size: 1.05rem; font-weight: 800; margin-bottom: 2px; }
+    .mc .mc2 { font-size: 0.78rem; font-weight: 600; }
+    /* Add Bar */
+    .abar { display: flex; gap: 10px; margin-bottom: 22px; }
+    .ti {
+      flex: 1; background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 11px 14px; border-radius: 10px; font-size: 0.92rem; outline: none; transition: border 0.2s;
+    }
+    .ti:focus { border-color: var(--accent); }
+    .ti::placeholder { color: var(--muted); }
+    /* Grid */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 15px; }
+    /* Stock Card */
+    .sc {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 17px 18px; cursor: pointer; transition: border-color 0.2s, transform 0.15s;
+    }
+    .sc:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .sc.ld { opacity: 0.5; pointer-events: none; }
+    .ct { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 11px; }
+    .sym { font-size: 1.12rem; font-weight: 800; }
+    .cname { font-size: 0.73rem; color: var(--muted); margin-top: 2px; }
+    .rm {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      font-size: 0.88rem; padding: 3px 7px; border-radius: 6px; transition: all 0.2s;
+    }
+    .rm:hover { color: var(--red); background: rgba(255, 77, 109, 0.12); }
+    .pr2 { display: flex; align-items: baseline; gap: 9px; margin-bottom: 7px; }
+    .pr3 { font-size: 1.55rem; font-weight: 800; }
+    .bdg { padding: 3px 8px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; }
+    .pos { color: var(--green); background: rgba(38, 217, 127, 0.12); }
+    .neg { color: var(--red); background: rgba(255, 77, 109, 0.12); }
+    .neu { color: var(--yellow); background: rgba(249, 200, 70, 0.12); }
+    .sub { font-size: 0.73rem; color: var(--muted); margin-bottom: 9px; }
+    .mets { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; margin-bottom: 11px; }
+    .met .mll { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; }
+    .met .mlv { font-size: 0.85rem; font-weight: 600; }
+    .cw { height: 66px; }
+    /* Detail Panel */
+    .doverlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 190; }
+    .doverlay.open { display: block; }
+    .dpanel {
+      display: none; position: fixed; top: 0; right: 0; width: 385px; height: 100vh;
+      background: var(--surface); border-left: 1px solid var(--border);
+      z-index: 200; overflow-y: auto; animation: slideIn 0.25s ease;
+    }
+    @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+    .dpanel.open { display: block; }
+    .dhead {
+      padding: 18px 20px 14px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .dbody { padding: 18px 20px; }
+    .dcbtn { background: none; border: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; }
+    .dcbtn:hover { color: var(--text); }
+    .dsym { font-size: 1.45rem; font-weight: 800; }
+    .dname { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .dprc { font-size: 2.2rem; font-weight: 900; margin: 12px 0 4px; }
+    .dcw { height: 175px; margin: 14px 0; }
+    .dmets { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 14px; }
+    .dmet { background: var(--surface2); border-radius: 10px; padding: 11px 13px; }
+    .dmet .dl { font-size: 0.68rem; color: var(--muted); margin-bottom: 3px; }
+    .dmet .dv { font-size: 0.98rem; font-weight: 700; }
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: var(--surface2); border: 1px solid var(--border);
+      padding: 9px 20px; border-radius: 10px; font-size: 0.83rem;
+      z-index: 400; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+    .toast.ok { border-color: var(--green); color: var(--green); }
+    .toast.err { border-color: var(--red); color: var(--red); }
+    /* Empty State */
+    .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+    .empty h3 { color: var(--text); margin-bottom: 8px; font-size: 1.1rem; }
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    /* Responsive */
+    @media (max-width: 600px) {
+      main { padding: 14px; }
+      header { padding: 12px 14px; }
+      .dpanel { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <div class="logo-icon">📈</div>
+    StockWatch
+  </div>
+  <div class="hrow">
+    <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--muted)">
+      <div class="sdot"></div>Live
+    </div>
+    <button class="btn" onclick="refreshAll()">
+      <svg id="rIco" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M3 12a9 9 0 019-9 9.75 9.75 0 016.74 2.74L21 8"/>
+        <path d="M21 3v5h-5"/>
+        <path d="M21 12a9 9 0 01-9 9 9.75 9.75 0 01-6.74-2.74L3 16"/>
+        <path d="M8 16H3v5"/>
+      </svg>
+      Refresh
+    </button>
+    <span style="font-size:0.73rem;color:var(--muted)" id="lu"></span>
+  </div>
+</header>
+<main>
+  <!-- Market Overview Bar -->
+  <div class="mbar">
+    <div class="mc"><div class="ml">S&amp;P 500 (SPY)</div><div class="mv" id="mSPY-p">--</div><div class="mc2" id="mSPY-c">--</div></div>
+    <div class="mc"><div class="ml">NASDAQ (QQQ)</div><div class="mv" id="mQQQ-p">--</div><div class="mc2" id="mQQQ-c">--</div></div>
+    <div class="mc"><div class="ml">Dow Jones (DIA)</div><div class="mv" id="mDIA-p">--</div><div class="mc2" id="mDIA-c">--</div></div>
+    <div class="mc"><div class="ml">Volatility (^VIX)</div><div class="mv" id="mVIX-p">--</div><div class="mc2" id="mVIX-c">--</div></div>
+    <div class="mc"><div class="ml">Gold (GLD)</div><div class="mv" id="mGLD-p">--</div><div class="mc2" id="mGLD-c">--</div></div>
+  </div>
+  <!-- Add Stock -->
+  <div class="abar">
+    <input class="ti" id="ti" placeholder="Add ticker (e.g. AAPL, TSLA, AMZN)..."
+           onkeydown="if(event.key==='Enter') addStock()"
+           autocapitalize="characters" autocomplete="off" />
+    <button class="btn pr" onclick="addStock()">+ Add Stock</button>
+  </div>
+  <!-- Stock Grid -->
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="es" style="display:none">
+    <h3>Your watchlist is empty</h3>
+    <p>Enter a ticker symbol above to get started</p>
+  </div>
+</main>
+<!-- Detail Panel -->
+<div class="doverlay" id="ov" onclick="closeD()"></div>
+<div class="dpanel" id="dp">
+  <div class="dhead">
+    <div>
+      <div class="dsym" id="dSym"></div>
+      <div class="dname" id="dN"></div>
+    </div>
+    <button class="dcbtn" onclick="closeD()">&#x2715;</button>
+  </div>
+  <div class="dbody">
+    <div class="dprc" id="dP"></div>
+    <div id="dB" style="margin-bottom:12px"></div>
+    <div class="dcw"><canvas id="dC"></canvas></div>
+    <div class="dmets" id="dM"></div>
+    <div id="dL" style="margin-top:14px;font-size:0.82rem"></div>
+  </div>
+</div>
+<!-- Toast Notification -->
+<div class="toast" id="t"></div>
+<script>
+  // ─── CONFIG ───────────────────────────────────────────────────────────────
+  const API_KEY = 'd6bugt1r01qp4li0sm0gd6bugt1r01qp4li0sm10';
+  const API     = 'https://finnhub.io/api/v1';
+  // ─── STATE ────────────────────────────────────────────────────────────────
+  let watchlist = JSON.parse(localStorage.getItem('stockwatch_list') || '["AAPL","MSFT","NVDA","TSLA","GOOGL"]');
+  let stockData  = {};
+  let miniCharts = {};
+  let detailChart = null;
+  // ─── HELPERS ──────────────────────────────────────────────────────────────
+  const fp  = v => (v == null || isNaN(v)) ? '--' : '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fpc = v => (v == null || isNaN(v)) ? '--' : (v >= 0 ? '+' : '') + Number(v).toFixed(2) + '%';
+  const fn  = (v, d = 2) => (v == null || isNaN(v) || v === 0) ? '--' : Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fm  = v => {
+    if (!v) return '--';
+    if (v >= 1e12) return '$' + (v / 1e12).toFixed(2) + 'T';
+    if (v >= 1e9)  return '$' + (v / 1e9).toFixed(2)  + 'B';
+    if (v >= 1e6)  return '$' + (v / 1e6).toFixed(2)  + 'M';
+    return '$' + v.toLocaleString();
+  };
+  const cc  = v => v > 0 ? 'pos' : v < 0 ? 'neg' : 'neu';
+  const ar  = v => v >= 0 ? '▲' : '▼';
+  function toast(msg, type = '') {
+    const el = document.getElementById('t');
+    el.textContent = msg;
+    el.className = 'toast show ' + type;
+    setTimeout(() => el.className = 'toast', 3000);
+  }
+  async function api(path) {
+    const sep = path.includes('?') ? '&' : '?';
+    const r = await fetch(API + path + sep + 'token=' + API_KEY);
+    return r.json();
+  }
+  // ─── SPARKLINE GENERATOR ──────────────────────────────────────────────────
+  // Reconstructs an approximate 30-point price trend from Finnhub return metrics
+  function genSparkline(sym) {
+    const d = stockData[sym];
+    if (!d) return [];
+    const m = d.metrics, q = d.quote;
+    const curr = q.c;
+    if (!curr) return [];
+    const r5d  = m['5DayPriceReturnDaily']  || 0;
+    const r13w  = m['13WeekPriceReturnDaily'] || 0;
+    const r26w  = m['26WeekPriceReturnDaily'] || 0;
+    const r52w  = m['52WeekPriceReturnDaily'] || 0;
+    const p5d  = curr / (1 + r5d  / 100);
+    const p13w = curr / (1 + r13w / 100);
+    const p26w = curr / (1 + r26w / 100);
+    const p52w = curr / (1 + r52w / 100);
+    const keyPoints  = [p52w, p26w, p13w, p5d, curr];
+    const keyIndices = [0, 12, 19, 24, 29];
+    const pts = [];
+    for (let i = 0; i < 30; i++) {
+      let lo = 0, hi = 4;
+      for (let k = 0; k < keyIndices.length - 1; k++) {
+        if (i >= keyIndices[k] && i <= keyIndices[k + 1]) { lo = k; hi = k + 1; break; }
+      }
+      const span = keyIndices[hi] - keyIndices[lo];
+      const t    = span === 0 ? 0 : (i - keyIndices[lo]) / span;
+      const val  = keyPoints[lo] + (keyPoints[hi] - keyPoints[lo]) * t;
+      const noise = (Math.sin(i * 2.3 + sym.charCodeAt(0)) * 0.003 + Math.cos(i * 1.7) * 0.002) * val;
+      pts.push(Math.round((val + noise) * 100) / 100);
+    }
+    return pts;
+  }
+  // ─── CHARTS ───────────────────────────────────────────────────────────────
+  function drawMiniChart(id, pts, positive) {
+    const canvas = document.getElementById(id);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (miniCharts[id]) { try { miniCharts[id].destroy(); } catch (e) {} }
+    const col = positive ? '#26d97f' : '#ff4d6d';
+    miniCharts[id] = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: pts.map((_, i) => i),
+        datasets: [{
+          data: pts, borderColor: col, borderWidth: 2, pointRadius: 0, fill: true,
+          backgroundColor: (c) => {
+            const g = c.chart.ctx.createLinearGradient(0, 0, 0, 66);
+            g.addColorStop(0, col + '50');
+            g.addColorStop(1, col + '00');
+            return g;
+          },
+          tension: 0.4
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        scales: { x: { display: false }, y: { display: false } }
+      }
+    });
+  }
+  // ─── RENDER CARD ──────────────────────────────────────────────────────────
+  function renderCard(sym) {
+    const d = stockData[sym];
+    if (!d) return;
+    const q = d.quote, p = d.profile, pts = d.sparkline || [];
+    const pct = q.dp || 0, cl = cc(pct);
+    const chg = q.d != null ? (q.d >= 0 ? '+' : '') + fp(q.d).replace('$', '') : '--';
+    const vol = q.v ? (q.v / 1e6).toFixed(2) + 'M' : '--';
+    let card = document.getElementById('c-' + sym);
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'sc';
+      card.id = 'c-' + sym;
+      document.getElementById('grid').appendChild(card);
+    }
+    card.classList.remove('ld');
+    card.onclick = e => { if (!e.target.classList.contains('rm')) openDetail(sym); };
+    card.innerHTML = `
+      <div class="ct">
+        <div>
+          <div class="sym">${sym}</div>
+          <div class="cname">${p.name || '--'}</div>
+        </div>
+        <button class="rm" onclick="removeStock('${sym}')" title="Remove">&#x2715;</button>
+      </div>
+      <div class="pr2">
+        <div class="pr3">${fp(q.c)}</div>
+        <span class="bdg ${cl}">${ar(pct)} ${fpc(pct)}</span>
+      </div>
+      <div class="sub">
+        Chg: <span class="${cl}" style="font-weight:600">${chg}</span>
+        &nbsp;|&nbsp; Vol: ${vol}
+      </div>
+      <div class="mets">
+        <div class="met"><div class="mll">Open</div><div class="mlv">${fp(q.o)}</div></div>
+        <div class="met"><div class="mll">Prev Close</div><div class="mlv">${fp(q.pc)}</div></div>
+        <div class="met"><div class="mll">High</div><div class="mlv">${fp(q.h)}</div></div>
+        <div class="met"><div class="mll">Low</div><div class="mlv">${fp(q.l)}</div></div>
+      </div>
+      <div class="cw"><canvas id="mini-${sym}"></canvas></div>
+    `;
+    if (pts.length > 1) {
+      setTimeout(() => drawMiniChart('mini-' + sym, pts, pct >= 0), 10);
+    }
+  }
+  // ─── LOAD STOCK ───────────────────────────────────────────────────────────
+  async function loadStock(sym, isNew = false) {
+    let card = document.getElementById('c-' + sym);
+    if (!card && isNew) {
+      card = document.createElement('div');
+      card.className = 'sc ld';
+      card.id = 'c-' + sym;
+      card.innerHTML = `<div style="padding:22px;text-align:center;color:var(--muted)">Loading ${sym}…</div>`;
+      document.getElementById('grid').appendChild(card);
+    }
+    try {
+      const [quote, profile, metrics] = await Promise.all([
+        api('/quote?symbol=' + sym),
+        api('/stock/profile2?symbol=' + sym),
+        api('/stock/metric?symbol=' + sym + '&metric=all')
+      ]);
+      if (!quote || !quote.c || quote.c === 0) {
+        if (isNew) {
+          toast('"' + sym + '" not found or no data', 'err');
+          document.getElementById('c-' + sym)?.remove();
+          watchlist = watchlist.filter(s => s !== sym);
+          saveWatchlist();
+        }
+        return;
+      }
+      stockData[sym] = {
+        quote,
+        profile:  profile  || {},
+        metrics: (metrics && metrics.metric) || {}
+      };
+      stockData[sym].sparkline = genSparkline(sym);
+      renderCard(sym);
+      if (isNew) {
+        toast(sym + ' added!', 'ok');
+        checkEmpty();
+      }
+    } catch (e) {
+      console.error(sym, e);
+      if (isNew) {
+        toast('Error loading ' + sym, 'err');
+        document.getElementById('c-' + sym)?.remove();
+        watchlist = watchlist.filter(s => s !== sym);
+        saveWatchlist();
+      }
+    }
+  }
+  // ─── MARKET OVERVIEW ──────────────────────────────────────────────────────
+  async function loadMarket() {
+    const symbols = ['SPY', 'QQQ', 'DIA', '^VIX', 'GLD'];
+    const ids     = ['SPY', 'QQQ', 'DIA',  'VIX', 'GLD'];
+    await Promise.all(symbols.map(async (s, i) => {
+      try {
+        const q  = await api('/quote?symbol=' + s);
+        const pEl = document.getElementById('m' + ids[i] + '-p');
+        const cEl = document.getElementById('m' + ids[i] + '-c');
+        if (!pEl) return;
+        pEl.textContent = q.c ? '$' + q.c.toFixed(2) : '--';
+        const pct = q.dp || 0;
+        cEl.textContent = fpc(pct);
+        cEl.className = 'mc2 ' + cc(pct);
+      } catch (e) {}
+    }));
+  }
+  // ─── ADD / REMOVE ─────────────────────────────────────────────────────────
+  async function addStock() {
+    const inp = document.getElementById('ti');
+    const sym = inp.value.trim().toUpperCase().replace(/[^A-Z0-9.^]/g, '');
+    if (!sym) return;
+    if (watchlist.includes(sym)) { toast(sym + ' is already in your watchlist', 'err'); return; }
+    inp.value = '';
+    watchlist.push(sym);
+    saveWatchlist();
+    checkEmpty();
+    await loadStock(sym, true);
+  }
+  function removeStock(sym) {
+    watchlist = watchlist.filter(s => s !== sym);
+    saveWatchlist();
+    const card = document.getElementById('c-' + sym);
+    if (card) {
+      card.style.transition = 'all 0.2s';
+      card.style.transform  = 'scale(0.85)';
+      card.style.opacity    = '0';
+      setTimeout(() => card.remove(), 200);
+    }
+    delete stockData[sym];
+    if (detailChart) { try { detailChart.destroy(); } catch (e) {} detailChart = null; }
+    closeD();
+    toast(sym + ' removed');
+    setTimeout(checkEmpty, 300);
+  }
+  function saveWatchlist() {
+    localStorage.setItem('stockwatch_list', JSON.stringify(watchlist));
+  }
+  function checkEmpty() {
+    const es = document.getElementById('es');
+    const gr = document.getElementById('grid');
+    if (watchlist.length === 0) { es.style.display = 'block'; gr.style.display = 'none'; }
+    else                        { es.style.display = 'none';  gr.style.display = 'grid'; }
+  }
+  // ─── REFRESH ALL ──────────────────────────────────────────────────────────
+  async function refreshAll() {
+    const ico = document.getElementById('rIco');
+    if (ico) ico.classList.add('spinning');
+    await Promise.all([loadMarket(), ...watchlist.map(s => loadStock(s))]);
+    if (ico) ico.classList.remove('spinning');
+    const lu = document.getElementById('lu');
+    if (lu) lu.textContent = 'Updated ' + new Date().toLocaleTimeString();
+  }
+  // ─── DETAIL PANEL ─────────────────────────────────────────────────────────
+  function openDetail(sym) {
+    const d = stockData[sym];
+    if (!d) return;
+    const q = d.quote, p = d.profile, m = d.metrics, pts = d.sparkline || [];
+    const pct = q.dp || 0, cl = cc(pct);
+    document.getElementById('dSym').textContent = sym;
+    document.getElementById('dN').textContent   = [p.name, p.exchange, p.finnhubIndustry].filter(Boolean).join(' · ');
+    const dpEl = document.getElementById('dP');
+    dpEl.textContent = fp(q.c);
+    dpEl.className   = 'dprc ' + cl;
+    document.getElementById('dB').innerHTML = `<span class="bdg ${cl}">${ar(pct)} ${fpc(pct)} today</span>`;
+    const metRows = [
+      ['Market Cap',    fm(p.marketCapitalization ? p.marketCapitalization * 1e6 : null)],
+      ['P/E (TTM)',     m.peBasicExclExtraTTM ? fn(m.peBasicExclExtraTTM) : '--'],
+      ['52W High',      fp(m['52WeekHigh'])],
+      ['52W Low',       fp(m['52WeekLow'])],
+      ['Avg Vol (10D)', m['10DayAverageTradingVolume'] ? fn(m['10DayAverageTradingVolume'], 2) + 'M' : '--'],
+      ['Beta',          fn(m.beta)],
+      ['EPS (TTM)',     fn(m.epsTTM)],
+      ['Div Yield',     m.dividendYieldIndicatedAnnual ? fn(m.dividendYieldIndicatedAnnual, 2) + '%' : '--'],
+      ['Open',          fp(q.o)],
+      ['Prev Close',    fp(q.pc)],
+      ['Day High',      fp(q.h)],
+      ['Day Low',       fp(q.l)]
+    ];
+    document.getElementById('dM').innerHTML = metRows
+      .map(([l, v]) => `<div class="dmet"><div class="dl">${l}</div><div class="dv">${v}</div></div>`)
+      .join('');
+    document.getElementById('dL').innerHTML = p.weburl
+      ? `<a href="${p.weburl}" target="_blank" rel="noopener" style="color:var(--accent)">🌐 ${p.weburl}</a>`
+      : '';
+    document.getElementById('ov').classList.add('open');
+    document.getElementById('dp').classList.add('open');
+    if (pts.length > 1) {
+      setTimeout(() => {
+        const ctx = document.getElementById('dC').getContext('2d');
+        if (detailChart) { try { detailChart.destroy(); } catch (e) {} }
+        const col = pct >= 0 ? '#26d97f' : '#ff4d6d';
+        detailChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: pts.map((_, i) => i),
+            datasets: [{
+              data: pts, borderColor: col, borderWidth: 2.5, pointRadius: 0, fill: true,
+              backgroundColor: (c) => {
+                const g = c.chart.ctx.createLinearGradient(0, 0, 0, 175);
+                g.addColorStop(0, col + '55');
+                g.addColorStop(1, col + '00');
+                return g;
+              },
+              tension: 0.4
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            animation: { duration: 500 },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                mode: 'index', intersect: false,
+                backgroundColor: '#1a1d27', borderColor: '#2e3250', borderWidth: 1,
+                callbacks: { label: c => ' $' + c.raw.toFixed(2) }
+              }
+            },
+            scales: {
+              x: { display: false },
+              y: {
+                display: true,
+                grid:  { color: '#2e325060' },
+                ticks: { color: '#6b7280', font: { size: 10 }, callback: v => '$' + v.toFixed(0) }
+              }
+            }
+          }
+        });
+      }, 60);
+    }
+  }
+  function closeD() {
+    document.getElementById('ov').classList.remove('open');
+    document.getElementById('dp').classList.remove('open');
+  }
+  // ─── INIT ─────────────────────────────────────────────────────────────────
+  checkEmpty();
+  refreshAll();
+  setInterval(refreshAll, 60000); // Auto-refresh every 60 seconds
+</script>
+</body>
+</html>
